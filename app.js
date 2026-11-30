@@ -87,11 +87,19 @@
     });
   }
   function walkUrl(lat,lon) { return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(String(lat))+','+encodeURIComponent(String(lon))+'&travelmode=walking'; }
-  function errorText(status) { if(status===401||status===403)return 'Ключ не підходить'; if(status===404)return 'Даних ще немає'; if(status===0)return 'Немає інтернету'; return 'Помилка GitHub '+String(status); }
+  function errorText(status, detail) { if(status===401||status===403)return 'Ключ не підходить'; if(status===404)return 'Даних ще немає'; if(status===0)return detail ? "Немає зв'язку з GitHub (" + String(detail).slice(0, 60) + ')' : 'Немає інтернету'; return 'Помилка GitHub '+String(status); }
+  // Ключ — лише латиниця, цифри й «_»: так відкидаємо невидимі символи й «Bearer», що потрапили при вставці.
+  function cleanToken(t) { return typeof t === 'string' ? t.trim().replace(/^bearer\s+/i, '').replace(/[^A-Za-z0-9_]/g, '') : ''; }
+  // «власник/назва»; повну адресу github.com теж приймаємо.
+  function cleanRepo(r) {
+    if (typeof r !== 'string') return '';
+    let x = r.replace(/[\s\u200b-\u200d\u2060\ufeff]/g, '').replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, '');
+    return /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(x) ? x : '';
+  }
   // Чому зараз не можна надіслати точку: немає налаштувань, попередня ще летить, або '' — можна.
   function shareText(p) { return 'Моє авто тут: https://maps.google.com/?q=' + p.lat + ',' + p.lon; }
   function sendProblem(repo, token, busy) { return !repo || !token ? 'setup' : busy ? 'busy' : ''; }
-  root.MA={ago,view,destFile,noteFile,favs,walkUrl,errorText,sendProblem,shareText};
+  root.MA={ago,view,destFile,noteFile,favs,cleanToken,cleanRepo,walkUrl,errorText,sendProblem,shareText};
   if (typeof document !== 'undefined') init();
   function init() {
     const $ = id => document.getElementById(id);
@@ -170,7 +178,7 @@
     }
 
     async function refresh() {
-      const repo = safeGet('ma.repo'), token = safeGet('ma.token');
+      const repo = cleanRepo(safeGet('ma.repo')), token = cleanToken(safeGet('ma.token'));
       if (!repo || !token) { showSetup(true); return; }
       $('refresh').classList.add('spin');
       try {
@@ -182,13 +190,13 @@
       } catch (e) {
         const last = safeGet('ma.last');
         if (last) { try { render(JSON.parse(last)); } catch (_) {} }
-        problem(errorText(e && e.status || 0));
+        problem(errorText(e && e.status || 0, e && e.message));
       } finally { $('refresh').classList.remove('spin'); }
     }
 
     $('setup-form').addEventListener('submit', e => {
       e.preventDefault();
-      const repo = $('repo').value.trim(), token = $('token').value.trim();
+      const repo = cleanRepo($('repo').value), token = cleanToken($('token').value);
       if (!repo || !token) return;
       safeSet('ma.repo', repo); safeSet('ma.token', token); showSetup(false); refresh();
     });
@@ -199,10 +207,10 @@
     });
     $('settings-form').addEventListener('submit', e => {
       e.preventDefault();
-      const repo = $('repo-edit').value.trim() || null;
+      const repo = cleanRepo($('repo-edit').value) || null;
       if (repo !== safeGet('ma.repo')) { safeSet('ma.last', null); centered = ''; render(null); }
       safeSet('ma.repo', repo);
-      if ($('token-edit').value.trim()) safeSet('ma.token', $('token-edit').value.trim());
+      if (cleanToken($('token-edit').value)) safeSet('ma.token', cleanToken($('token-edit').value));
       const f = loadFavs(); f[1].name = $('fav1-name').value; f[2].name = $('fav2-name').value; saveFavs(f); renderFavs();
       $('settings').hidden = true; refresh();
     });
@@ -220,7 +228,7 @@
     setInterval(() => { if (!document.hidden && current) render(current); }, 60000); // «стоїть …» оновлюється саме
     // Записати файл у репозиторій авто. true — вдалося; помилку показує сам.
     async function putFile(d, message) {
-      const repo = safeGet('ma.repo'), token = safeGet('ma.token'), why = sendProblem(repo, token, sending);
+      const repo = cleanRepo(safeGet('ma.repo')), token = cleanToken(safeGet('ma.token')), why = sendProblem(repo, token, sending);
       if (why) { if (why === 'setup') showSetup(true); return false; }
       sending = true;
       try {
@@ -231,7 +239,7 @@
           body: JSON.stringify({message, content: btoa(binary)})});
         if (!r.ok) throw {status: r.status};
         return true;
-      } catch (e) { toast(errorText(e && e.status || 0), true); return false; }
+      } catch (e) { toast(errorText(e && e.status || 0, e && e.message), true); return false; }
       finally { sending = false; }
     }
     function clearDest() {
