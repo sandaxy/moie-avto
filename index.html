@@ -53,8 +53,23 @@
       <div id="dest-actions" class="actions dest" hidden>
         <button id="send-dest" class="primary" type="button"><span class="ico ico-send"></span>Надіслати в авто</button>
         <button id="cancel-dest" class="secondary" type="button">Скасувати</button>
+        <div class="save-as"><span class="muted">Зберегти як</span><div id="save-as"></div></div>
       </div>
-      <p class="hint">Утримуйте палець на карті, щоб надіслати точку в машину</p>
+      <p class="hint">Утримуйте палець на карті: надіслати точку в машину або зберегти в улюблені</p>
+    </section>
+
+    <section class="glass card">
+      <h2>Улюблені</h2>
+      <div id="favs" class="favs"></div>
+    </section>
+
+    <section class="glass card">
+      <h2>Записка в авто</h2>
+      <form id="note-form" class="note">
+        <textarea id="note" maxlength="200" rows="2" placeholder="Наприклад: купити хліб"></textarea>
+        <button id="send-note" class="primary" type="submit"><span class="ico ico-send"></span>Надіслати</button>
+      </form>
+      <p class="hint">З'явиться на магнітолі, коли ввімкнете запалювання</p>
     </section>
 
     <section id="tiles" class="grid" aria-label="Показники"></section>
@@ -73,6 +88,8 @@
       <h2>Налаштування</h2>
       <form id="settings-form">
         <label>Репозиторій<input id="repo-edit" autocomplete="off" autocapitalize="off"></label>
+        <label>Назва улюбленого 2<input id="fav1-name" maxlength="30" autocomplete="off"></label>
+        <label>Назва улюбленого 3<input id="fav2-name" maxlength="30" autocomplete="off"></label>
         <label>Новий ключ (порожньо — не міняти)<input id="token-edit" type="password" autocomplete="new-password"></label>
         <button class="primary" type="submit">Зберегти</button>
       </form>

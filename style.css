@@ -150,3 +150,25 @@ input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media (max-width: 360px) { h1 { font-size: 26px; } .tile-value { font-size: 24px; } .hero { height: 300px; } }
+
+/* ---------- улюблені й записка ---------- */
+.card:not(.form) > h2 { padding: 16px 16px 0; font-size: 17px; }
+.favs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px 14px 16px; }
+.fav { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 84px; padding: 12px 6px; border-radius: 16px;
+  border: 1px solid var(--rim); background: rgba(106, 169, 255, .12); color: var(--text); font: inherit; cursor: pointer; }
+.fav .ico { width: 24px; height: 24px; color: var(--accent); }
+.fav-name { font-weight: 700; font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav small { color: var(--muted); font-size: 12px; }
+.fav.unset { background: rgba(255, 255, 255, .04); }
+.fav.unset .ico { color: var(--muted); }
+.fav:active { transform: scale(.97); }
+.actions.dest { flex-wrap: wrap; }
+.save-as { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.save-as > div { display: flex; gap: 8px; flex: 1; min-width: 0; }
+.save-as .secondary { flex: 1; min-height: 40px; font-size: 14px; padding: 0 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.note { display: flex; gap: 10px; padding: 12px 14px 0; align-items: stretch; }
+.note textarea { flex: 1; min-width: 0; padding: 12px; border: 1px solid var(--rim); border-radius: 12px; resize: none;
+  background: rgba(5, 9, 20, .6); color: var(--text); font: inherit; font-size: 16px; }
+.note textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ico-home { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'/%3E%3C/svg%3E"); }
+.ico-star { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4 6.5 20.3l1-6.2L3 9.7l6.2-.9z'/%3E%3C/svg%3E"); }

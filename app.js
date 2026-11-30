@@ -61,17 +61,37 @@
       level: s.range < 50 ? 'critical' : s.range < 100 ? 'low' : 'ok'} : null;
     return {title, sub:parts.join(' · '), updated: updated === null ? '' : 'дані від ' + dayTime(updated, nowMs, '').replace('Вчора', 'вчора'), tiles, trips, week, range, state: !p ? 'none' : stopped ? 'stop' : driving ? 'drive' : 'park'};
   }
-  function destFile(lat, lon, date) {
+  function stamp(date) {
     const z=n=>String(n).padStart(2,'0');
-    const path='inbox/'+date.getFullYear()+z(date.getMonth()+1)+z(date.getDate())+'-'+z(date.getHours())+z(date.getMinutes())+z(date.getSeconds())+'.json';
-    return {path, json:JSON.stringify({v:1,text:null,lat,lon,name:null,sent:date.toISOString()})};
+    return date.getFullYear()+z(date.getMonth()+1)+z(date.getDate())+'-'+z(date.getHours())+z(date.getMinutes())+z(date.getSeconds());
+  }
+  function destFile(lat, lon, date, name) {
+    const n = typeof name === 'string' && name.trim() ? name.trim().slice(0, 40) : null;
+    return {path:'inbox/'+stamp(date)+'.json', json:JSON.stringify({v:1,text:null,lat,lon,name:n,sent:date.toISOString()})};
+  }
+  // Записка в авто: магнітола покаже її плашкою, коли ввімкнуть запалювання.
+  function noteFile(text, date) {
+    const t = typeof text === 'string' ? text.trim().slice(0, 200) : '';
+    return t ? {path:'notes/'+stamp(date)+'.json', json:JSON.stringify({v:1,note:t,sent:date.toISOString()})} : null;
+  }
+  // Три улюблені місця з localStorage: «Дім» і два з власними назвами; lat === null — точку ще не задано.
+  const FAV_NAMES = ['Дім', 'Місце 1', 'Місце 2'];
+  function favs(raw) {
+    let a; try { a = JSON.parse(raw); } catch (_) { a = null; }
+    if (!Array.isArray(a)) a = [];
+    return FAV_NAMES.map((def, i) => {
+      const f = a[i] && typeof a[i] === 'object' ? a[i] : {};
+      const good = Number.isFinite(f.lat) && Number.isFinite(f.lon) && Math.abs(f.lat) <= 90 && Math.abs(f.lon) <= 180 && !(f.lat === 0 && f.lon === 0);
+      const name = i > 0 && typeof f.name === 'string' && f.name.trim() ? f.name.trim().slice(0, 30) : def;
+      return {name, lat: good ? f.lat : null, lon: good ? f.lon : null};
+    });
   }
   function walkUrl(lat,lon) { return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(String(lat))+','+encodeURIComponent(String(lon))+'&travelmode=walking'; }
   function errorText(status) { if(status===401||status===403)return 'Ключ не підходить'; if(status===404)return 'Даних ще немає'; if(status===0)return 'Немає інтернету'; return 'Помилка GitHub '+String(status); }
   // Чому зараз не можна надіслати точку: немає налаштувань, попередня ще летить, або '' — можна.
   function shareText(p) { return 'Моє авто тут: https://maps.google.com/?q=' + p.lat + ',' + p.lon; }
   function sendProblem(repo, token, busy) { return !repo || !token ? 'setup' : busy ? 'busy' : ''; }
-  root.MA={ago,view,destFile,walkUrl,errorText,sendProblem,shareText};
+  root.MA={ago,view,destFile,noteFile,favs,walkUrl,errorText,sendProblem,shareText};
   if (typeof document !== 'undefined') init();
   function init() {
     const $ = id => document.getElementById(id);
@@ -174,6 +194,7 @@
     });
     $('open-settings').addEventListener('click', () => {
       $('settings').hidden = false; $('repo-edit').value = safeGet('ma.repo') || ''; $('token-edit').value = '';
+      const f = loadFavs(); $('fav1-name').value = f[1].name; $('fav2-name').value = f[2].name;
       $('settings').scrollIntoView({behavior: 'smooth'});
     });
     $('settings-form').addEventListener('submit', e => {
@@ -182,6 +203,7 @@
       if (repo !== safeGet('ma.repo')) { safeSet('ma.last', null); centered = ''; render(null); }
       safeSet('ma.repo', repo);
       if ($('token-edit').value.trim()) safeSet('ma.token', $('token-edit').value.trim());
+      const f = loadFavs(); f[1].name = $('fav1-name').value; f[2].name = $('fav2-name').value; saveFavs(f); renderFavs();
       $('settings').hidden = true; refresh();
     });
     $('clear-key').addEventListener('click', () => { safeSet('ma.token', null); safeSet('ma.last', null); centered = ''; render(null); showSetup(true); });
@@ -196,28 +218,69 @@
     });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
     setInterval(() => { if (!document.hidden && current) render(current); }, 60000); // «стоїть …» оновлюється саме
-    $('cancel-dest').addEventListener('click', () => {
-      destination = null; $('dest-actions').hidden = true;
-      if (destMarker) { map.removeLayer(destMarker); destMarker = null; }
-    });
-    $('send-dest').addEventListener('click', async () => {
-      if (!destination) return;
+    // Записати файл у репозиторій авто. true — вдалося; помилку показує сам.
+    async function putFile(d, message) {
       const repo = safeGet('ma.repo'), token = safeGet('ma.token'), why = sendProblem(repo, token, sending);
-      if (why) { if (why === 'setup') showSetup(true); return; }
-      sending = true; $('send-dest').disabled = true;
-      const d = destFile(destination.lat, destination.lng, new Date());
+      if (why) { if (why === 'setup') showSetup(true); return false; }
+      sending = true;
       try {
         const bytes = new TextEncoder().encode(d.json); let binary = '';
         bytes.forEach(b => binary += String.fromCharCode(b));
         const r = await fetch(api(repo, d.path), {method: 'PUT',
           headers: {Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json'},
-          body: JSON.stringify({message: 'dest', content: btoa(binary)})});
+          body: JSON.stringify({message, content: btoa(binary)})});
         if (!r.ok) throw {status: r.status};
-        toast('Надіслано в авто'); $('dest-actions').hidden = true;
-        map.removeLayer(destMarker); destMarker = null; destination = null;
-      } catch (e) { toast(errorText(e && e.status || 0), true); }
-      finally { sending = false; $('send-dest').disabled = false; }
+        return true;
+      } catch (e) { toast(errorText(e && e.status || 0), true); return false; }
+      finally { sending = false; }
+    }
+    function clearDest() {
+      destination = null; $('dest-actions').hidden = true;
+      if (destMarker) { map.removeLayer(destMarker); destMarker = null; }
+    }
+    $('cancel-dest').addEventListener('click', clearDest);
+    $('send-dest').addEventListener('click', async () => {
+      if (!destination) return;
+      $('send-dest').disabled = true;
+      if (await putFile(destFile(destination.lat, destination.lng, new Date()), 'dest')) { toast('Надіслано в авто'); clearDest(); }
+      $('send-dest').disabled = false;
     });
+
+    const loadFavs = () => favs(safeGet('ma.favs'));
+    const saveFavs = list => safeSet('ma.favs', JSON.stringify(list));
+    function renderFavs() {
+      const list = loadFavs(), box = $('favs'), save = $('save-as');
+      box.replaceChildren(); save.replaceChildren();
+      list.forEach((f, i) => {
+        const b = el('button', 'fav' + (f.lat === null ? ' unset' : ''));
+        b.type = 'button';
+        b.append(el('span', 'ico ico-' + (i === 0 ? 'home' : 'star')), el('span', 'fav-name', f.name),
+          el('small', '', f.lat === null ? 'не задано' : 'надіслати'));
+        b.addEventListener('click', async () => {
+          if (f.lat === null) { toast('Утримуйте палець на карті → «Зберегти як ' + f.name + '»'); return; }
+          if (!confirm('Надіслати «' + f.name + '» в авто?')) return;
+          if (await putFile(destFile(f.lat, f.lon, new Date(), f.name), 'dest')) toast('«' + f.name + '» надіслано в авто');
+        });
+        box.append(b);
+        const s = el('button', 'secondary small', f.name);
+        s.type = 'button';
+        s.addEventListener('click', () => {
+          if (!destination) return;
+          const all = loadFavs(); all[i] = {name: all[i].name, lat: destination.lat, lon: destination.lng};
+          saveFavs(all); renderFavs(); clearDest(); toast('Збережено: ' + all[i].name);
+        });
+        save.append(s);
+      });
+    }
+    $('note-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const d = noteFile($('note').value, new Date());
+      if (!d) { $('note').focus(); return; }
+      $('send-note').disabled = true;
+      if (await putFile(d, 'note')) { toast('Записку надіслано'); $('note').value = ''; }
+      $('send-note').disabled = false;
+    });
+    renderFavs();
     render(null);
     const last = safeGet('ma.last');
     if (last) { try { render(JSON.parse(last)); } catch (_) {} }
