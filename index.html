@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Моє авто">
+  <meta name="theme-color" content="#070b18">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Моє авто</title>
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="lib/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="lib/leaflet.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+  <main>
+    <header class="hero">
+      <img class="car" src="car.jpg" alt="">
+      <div class="hero-top">
+        <span id="chip" class="chip none"><i></i><span id="chip-text">немає даних</span></span>
+        <button id="refresh" class="icon-btn" type="button" aria-label="Оновити"></button>
+      </div>
+      <div class="hero-text">
+        <p class="model">Discovery Sport</p>
+        <h1 id="title">Місце ще невідоме</h1>
+        <p id="sub" class="sub"></p>
+      </div>
+    </header>
+
+    <p id="status" class="status" role="status" hidden></p>
+
+    <section id="setup" class="glass card form" hidden>
+      <h2>Підключення</h2>
+      <p class="muted">Вкажіть репозиторій і ключ «телефон».</p>
+      <form id="setup-form">
+        <label>Репозиторій<input id="repo" autocomplete="off" autocapitalize="off" placeholder="власник/назва" required></label>
+        <label>Ключ<input id="token" type="password" autocomplete="new-password" required></label>
+        <button class="primary" type="submit">Зберегти</button>
+      </form>
+    </section>
+
+    <section class="glass card map-card">
+      <div id="map" class="map" aria-label="Карта: де авто"></div>
+      <div id="actions" class="actions" hidden>
+        <a id="route" class="primary" target="_blank" rel="noopener"><span class="ico ico-walk"></span>Шлях до авто</a>
+        <button id="share" class="secondary" type="button"><span class="ico ico-share"></span>Поділитися</button>
+      </div>
+      <div id="dest-actions" class="actions dest" hidden>
+        <button id="send-dest" class="primary" type="button"><span class="ico ico-send"></span>Надіслати в авто</button>
+        <button id="cancel-dest" class="secondary" type="button">Скасувати</button>
+      </div>
+      <p class="hint">Утримуйте палець на карті, щоб надіслати точку в машину</p>
+    </section>
+
+    <section id="tiles" class="grid" aria-label="Показники"></section>
+
+    <section class="glass card">
+      <div class="card-head"><h2>Поїздки</h2><span id="week" class="week" hidden></span></div>
+      <div id="trips"></div>
+    </section>
+
+    <footer>
+      <span id="updated"></span>
+      <button id="open-settings" class="link" type="button">Налаштування</button>
+    </footer>
+
+    <section id="settings" class="glass card form" hidden>
+      <h2>Налаштування</h2>
+      <form id="settings-form">
+        <label>Репозиторій<input id="repo-edit" autocomplete="off" autocapitalize="off"></label>
+        <label>Новий ключ (порожньо — не міняти)<input id="token-edit" type="password" autocomplete="new-password"></label>
+        <button class="primary" type="submit">Зберегти</button>
+      </form>
+      <button id="clear-key" class="secondary danger" type="button">Стерти ключ і дані з телефона</button>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+</body>
+</html>
